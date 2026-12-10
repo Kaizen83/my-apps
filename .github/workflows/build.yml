@@ -1,0 +1,44 @@
+name: Build one app
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: "برنامه"
+        type: choice
+        required: true
+        options: [pasokhyar, nameyar, khaneyar, paksaz, ideh, hesab, abzar, tamarkoz, personel, rahkar, emza, safar, madarek, monasebat, enteghal, qrsaz, pdfkar, clipyar, rahnama, sorat, prompter, bazi, jalase, nazar, amoozesh, khaterat, varzesh, ghaza, ketabkhane, kart, dong, itbox, tayp, roydad, taraz]
+env:
+  PYTHONUTF8: "1"
+  APP: ${{ inputs.app }}
+jobs:
+  apk:
+    if: inputs.app != 'paksaz' && inputs.app != 'clipyar'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install "flet[cli]==1.1.4"
+      - run: python prepare.py ${{ inputs.app }}
+      - run: flet build apk --yes --verbose
+        working-directory: out/${{ inputs.app }}
+      - uses: actions/upload-artifact@v4
+        with: { name: "${{ inputs.app }}-apk", path: "out/${{ inputs.app }}/build/apk" }
+  windows:
+    if: inputs.app != 'sorat' && inputs.app != 'taraz'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install "flet[cli]==1.1.4"
+      - run: python prepare.py ${{ inputs.app }}
+      - run: flet build windows --yes --verbose
+        working-directory: out/${{ inputs.app }}
+      - run: choco install innosetup -y --no-progress
+      - shell: pwsh
+        run: |
+          $name = (Get-Culture).TextInfo.ToTitleCase($env:APP)
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DName=$name" "/DSource=out\$env:APP\build\windows" installer.iss
+      - uses: actions/upload-artifact@v4
+        with: { name: "${{ inputs.app }}-windows-setup", path: "installer/*.exe" }
